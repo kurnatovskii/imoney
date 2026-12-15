@@ -17,9 +17,10 @@ type Tx = {
   date: string
   note: string | null
   category: { name: string; icon: string } | null
+  goal: { name: string; icon: string } | null
 }
 
-type Goal = { id: string; name: string; target_bani: number | null; is_cushion: boolean; closed_at: string | null }
+type Goal = { id: string; name: string; target_bani: number | null; is_cushion: boolean; icon: string; closed_at: string | null }
 
 const HOME_VIEW = 'imoney-home-view'
 const TYPE_LABEL: Record<string, string> = {
@@ -28,6 +29,16 @@ const TYPE_LABEL: Record<string, string> = {
   savings_deposit: 'Взнос в накопления',
   savings_purchase: 'Покупка из накоплений',
   adjustment: 'Сверка с банком',
+}
+
+/** Иконка и заголовок записи: у взносов и покупок из накоплений берутся из цели, у сверки — банк. */
+function txLook(t: Tx): { icon: string; title: string } {
+  if (t.goal && (t.type === 'savings_deposit' || t.type === 'savings_purchase')) {
+    const prefix = t.type === 'savings_deposit' ? 'Взнос' : 'Куплено'
+    return { icon: t.goal.icon, title: `${prefix} · ${t.goal.name}` }
+  }
+  if (t.type === 'adjustment') return { icon: 'IconBuildingBank', title: TYPE_LABEL.adjustment }
+  return { icon: t.category?.icon ?? 'IconCircle', title: t.category?.name ?? TYPE_LABEL[t.type] ?? t.type }
 }
 
 const signed = (bani: number) => (bani > 0 ? `+${formatMdl(bani)}` : formatMdl(bani))
@@ -68,11 +79,11 @@ export default function HomePage() {
       supabase.rpc('wallet_summary', { month_start: monthStartInput() }),
       supabase
         .from('transactions')
-        .select('id, wallet_id, type, amount_bani, date, note, category:categories(name, icon)')
+        .select('id, wallet_id, type, amount_bani, date, note, category:categories(name, icon), goal:goals(name, icon)')
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(40),
-      supabase.from('goals').select('id, name, target_bani, is_cushion, closed_at'),
+      supabase.from('goals').select('id, name, target_bani, is_cushion, icon, closed_at'),
       supabase.rpc('goal_summary'),
     ])
     const err = w.error ?? s.error ?? t.error ?? g.error ?? gs.error
@@ -319,11 +330,12 @@ export default function HomePage() {
           {list.length === 0 && <p className="muted">Записей пока нет. Нажмите «+ Добавить».</p>}
           {list.map((t) => {
             const a = txAmount(t)
+            const look = txLook(t)
             return (
               <div key={t.id} className="card tx">
-                <CategoryIcon name={t.category?.icon ?? 'IconCircle'} size={22} />
+                <CategoryIcon name={look.icon} size={22} />
                 <div className="tx-main">
-                  <div>{t.category?.name ?? TYPE_LABEL[t.type] ?? t.type}</div>
+                  <div>{look.title}</div>
                   <div className="muted small">
                     {t.date}
                     {isAll && ` · ${walletName(t.wallet_id)}`}
@@ -342,7 +354,10 @@ export default function HomePage() {
           {topGoal ? (
             <>
               <div className="kv">
-                <strong>{topGoal.name}</strong>
+                <span className="goal-title">
+                  <CategoryIcon name={topGoal.icon} size={22} />
+                  <strong>{topGoal.name}</strong>
+                </span>
                 <span className="muted">{Math.round(progressPct(goalSaved[topGoal.id] ?? 0, topGoal.target_bani))}%</span>
               </div>
               <span className="bar ok" aria-hidden>
@@ -354,7 +369,10 @@ export default function HomePage() {
             </>
           ) : (
             <div className="kv">
-              <strong>{cushionGoal?.name}</strong>
+              <span className="goal-title">
+                <CategoryIcon name={cushionGoal?.icon ?? ''} size={22} />
+                <strong>{cushionGoal?.name}</strong>
+              </span>
               <span>{formatMdl(goalSaved[cushionGoal!.id] ?? 0)}</span>
             </div>
           )}

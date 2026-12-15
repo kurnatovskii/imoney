@@ -193,7 +193,7 @@ export default function AddPage() {
               className={`tile${c.id === categoryId ? ' on' : ''}`}
               onClick={() => pick(c)}
             >
-              <CategoryIcon name={c.icon} size={24} />
+              <CategoryIcon name={c.icon} size={24} bare />
               <span>{c.name}</span>
             </button>
           ))}

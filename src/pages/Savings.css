@@ -5,3 +5,10 @@
 .total-row {
   align-items: center;
 }
+
+.goal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}

@@ -168,7 +168,7 @@ export default function WishBoard() {
     if (!w.price_bani || w.price_bani <= 0) return setError('Чтобы копить, укажите цену: нажмите «Изменить».')
     const client = supabase
     setBusy(true)
-    const g = await client.from('goals').insert({ name: w.title, target_bani: w.price_bani }).select('id').single()
+    const g = await client.from('goals').insert({ name: w.title, target_bani: w.price_bani, icon: 'IconGift' }).select('id').single()
     if (g.error) {
       setBusy(false)
       return setError(g.error.message)

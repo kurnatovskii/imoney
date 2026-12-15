@@ -34,7 +34,14 @@ export const ICONS: Record<string, Icon> = {
 
 export const ICON_NAMES = Object.keys(ICONS)
 
-export function CategoryIcon({ name, size = 20 }: { name: string; size?: number }) {
+/** Единый стиль иконок: плитка в цветах приложения с мягким свечением. bare — голая иконка (внутри кнопок-плиток). */
+export function CategoryIcon({ name, size = 20, bare = false }: { name: string; size?: number; bare?: boolean }) {
   const C = ICONS[name] ?? IconCircle
-  return <C size={size} stroke={1.75} aria-hidden />
+  const svg = <C size={size} stroke={1.75} aria-hidden />
+  if (bare) return svg
+  return (
+    <span className="ico" style={{ ['--ico' as string]: `${size + 18}px` }}>
+      {svg}
+    </span>
+  )
 }

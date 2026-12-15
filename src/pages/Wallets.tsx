@@ -84,6 +84,11 @@ export default function WalletsPage() {
   const [wallets, setWallets] = useState<Wallet[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [editing, setEditing] = useState<string | 'new' | null>(null)
+  // Удаление кошелька с записями: сначала показываем, что будет стёрто, и просим ввести название.
+  const [pending, setPending] = useState<{ wallet: Wallet; total: number; savings: number } | null>(null)
+  const [typed, setTyped] = useState('')
+  const [delError, setDelError] = useState('')
+  const [delBusy, setDelBusy] = useState(false)
 
   const load = useCallback(async () => {
     if (!supabase) return
@@ -118,16 +123,34 @@ export default function WalletsPage() {
 
   async function remove(w: Wallet) {
     if (!supabase) return
+    const client = supabase
     if (!confirm(`Удалить кошелёк «${w.name}»?`)) return
-    const { error } = await supabase.from('wallets').delete().eq('id', w.id)
-    if (error) {
-      alert(
-        error.code === '23503'
-          ? 'В этом кошельке уже есть записи, удалить его нельзя.'
-          : error.message,
-      )
-      return
-    }
+    const { error } = await client.from('wallets').delete().eq('id', w.id)
+    if (!error) return load()
+    if (error.code !== '23503') return alert(error.message)
+    // Есть записи: считаем, что будет потеряно, и просим подтвердить отдельно.
+    const [all, sav] = await Promise.all([
+      client.from('transactions').select('id', { count: 'exact', head: true }).eq('wallet_id', w.id),
+      client
+        .from('transactions')
+        .select('id', { count: 'exact', head: true })
+        .eq('wallet_id', w.id)
+        .in('type', ['savings_deposit', 'savings_purchase']),
+    ])
+    setTyped('')
+    setDelError('')
+    setPending({ wallet: w, total: all.count ?? 0, savings: sav.count ?? 0 })
+  }
+
+  async function removeWithRecords() {
+    if (!supabase || !pending) return
+    if (typed.trim() !== pending.wallet.name) return setDelError('Название введено неверно')
+    setDelBusy(true)
+    const { error } = await supabase.rpc('delete_wallet_with_records', { p_wallet: pending.wallet.id })
+    setDelBusy(false)
+    if (error) return setDelError(error.message)
+    setPending(null)
+    window.dispatchEvent(new Event('imoney:changed'))
     await load()
   }
 
@@ -140,6 +163,33 @@ export default function WalletsPage() {
       {loadError && <p className="login-error">{loadError}</p>}
       {wallets?.length === 0 && editing !== 'new' && (
         <p className="muted">Кошельков пока нет. Добавьте первый.</p>
+      )}
+      {pending && (
+        <div className="card stack danger-zone" role="alertdialog" aria-label="Удаление кошелька с записями">
+          <strong>Удалить «{pending.wallet.name}» вместе с записями?</strong>
+          <p className="small">
+            Будет стёрто записей: {pending.total}. Это необратимо: изменятся остатки, отчёты и бюджеты.
+            {pending.savings > 0 && (
+              <> Среди них взносы и покупки из накоплений ({pending.savings}): накопленные суммы в целях уменьшатся.</>
+            )}
+          </p>
+          <p className="muted small">Перед удалением можно сделать выгрузку в CSV: Настройки → Выгрузка в CSV.</p>
+          <label className="field">
+            <span className="muted">Для подтверждения введите название кошелька</span>
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+          </label>
+          {delError && <p role="alert" className="login-error">{delError}</p>}
+          <div className="row">
+            <button
+              className="btn danger-fill"
+              onClick={removeWithRecords}
+              disabled={delBusy || typed.trim() !== pending.wallet.name}
+            >
+              Удалить навсегда
+            </button>
+            <button className="btn ghost" onClick={() => setPending(null)}>Отмена</button>
+          </div>
+        </div>
       )}
       {wallets?.map((w) =>
         editing === w.id ? (

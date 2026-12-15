@@ -19,9 +19,9 @@
 }
 
 .btn.ghost {
-  background: transparent;
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
   color: var(--accent);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .btn.ghost.danger {
@@ -123,4 +123,14 @@
 .grow-field {
   flex: 1;
   min-width: 140px;
+}
+
+.danger-zone {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
+.btn.danger-fill {
+  background: var(--danger);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--danger) 35%, transparent);
+  color: #fff;
 }

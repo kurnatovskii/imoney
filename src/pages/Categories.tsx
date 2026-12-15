@@ -133,7 +133,7 @@ function Editor({
               className={icon === n ? 'on' : ''}
               onClick={() => setIcon(n)}
             >
-              <CategoryIcon name={n} />
+              <CategoryIcon name={n} bare />
             </button>
           ))}
         </div>

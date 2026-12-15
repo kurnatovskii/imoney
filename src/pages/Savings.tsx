@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { baniToInput, formatMdl, parseMdl, progressPct } from '../lib/money'
 import { toDateInput } from '../lib/date'
+import { CategoryIcon, ICON_NAMES } from '../lib/icons'
 import { useToast } from '../components/Toast'
 import WishBoard from './WishBoard'
 import './Savings.css'
@@ -11,6 +12,7 @@ type Goal = {
   name: string
   target_bani: number | null
   is_cushion: boolean
+  icon: string
   closed_at: string | null
 }
 type Wallet = { id: string; name: string }
@@ -47,11 +49,12 @@ export default function SavingsPage() {
   const [targetGoal, setTargetGoal] = useState('')
   const [name, setName] = useState('')
   const [target, setTarget] = useState('')
+  const [icon, setIcon] = useState('IconStar')
 
   const load = useCallback(async () => {
     if (!supabase) return
     const [g, s, w] = await Promise.all([
-      supabase.from('goals').select('id, name, target_bani, is_cushion, closed_at').order('created_at'),
+      supabase.from('goals').select('id, name, target_bani, is_cushion, icon, closed_at').order('created_at'),
       supabase.rpc('goal_summary'),
       supabase.from('wallets').select('id, name').order('created_at'),
     ])
@@ -89,9 +92,11 @@ export default function SavingsPage() {
     } else if (m.kind === 'edit' && g) {
       setName(g.name)
       setTarget(g.target_bani != null ? baniToInput(g.target_bani) : '')
+      setIcon(g.icon)
     } else if (m.kind === 'new') {
       setName('')
       setTarget('')
+      setIcon('IconStar')
     }
   }
   const close = () => setMode(null)
@@ -186,7 +191,7 @@ export default function SavingsPage() {
     if (!trimmed) return setFormError('Введите название')
     if (bani === null || bani <= 0) return setFormError('Введите сумму цели больше нуля')
     setBusy(true)
-    const row = { name: trimmed, target_bani: bani }
+    const row = { name: trimmed, target_bani: bani, icon }
     const { error } = existing
       ? await supabase.from('goals').update(row).eq('id', existing.id)
       : await supabase.from('goals').insert(row)
@@ -240,6 +245,24 @@ export default function SavingsPage() {
           <span className="muted">Нужная сумма, лей</span>
           <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
         </label>
+        <div className="field">
+          <span className="muted">Иконка</span>
+          <div className="icon-grid" role="radiogroup" aria-label="Иконка">
+            {ICON_NAMES.map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={icon === n}
+                aria-label={n.replace(/^Icon/, '')}
+                className={icon === n ? 'on' : ''}
+                onClick={() => setIcon(n)}
+              >
+                <CategoryIcon name={n} bare />
+              </button>
+            ))}
+          </div>
+        </div>
         {errorLine}
         <div className="row">
           <button className="btn" type="submit" disabled={busy}>Сохранить</button>
@@ -315,7 +338,10 @@ export default function SavingsPage() {
     return (
       <div key={g.id} className="card stack">
         <div className="kv">
-          <strong>{g.name}</strong>
+          <span className="goal-title">
+            <CategoryIcon name={g.icon} size={22} />
+            <strong>{g.name}</strong>
+          </span>
           <span className="muted">{g.target_bani != null ? `${Math.round(pct)}%` : ''}</span>
         </div>
         {g.target_bani != null && <Bar pct={pct} />}
@@ -356,7 +382,13 @@ export default function SavingsPage() {
               goalCard(cushion)
             ) : (
               <div className="card stack">
-                <div className="kv"><strong>{cushion.name}</strong><span>{formatMdl(cushionSaved)}</span></div>
+                <div className="kv">
+                  <span className="goal-title">
+                    <CategoryIcon name={cushion.icon} size={22} />
+                    <strong>{cushion.name}</strong>
+                  </span>
+                  <span>{formatMdl(cushionSaved)}</span>
+                </div>
                 <p className="muted small">Накопления без цели и без срока.</p>
                 <div className="row">
                   <button className="btn" onClick={() => open({ id: cushion.id, kind: 'deposit' }, cushion)}>
@@ -387,7 +419,10 @@ export default function SavingsPage() {
               <h2>Куплено</h2>
               {closed.map((g) => (
                 <div key={g.id} className="card kv">
-                  <span>{g.name}</span>
+                  <span className="goal-title">
+                    <CategoryIcon name={g.icon} size={20} />
+                    {g.name}
+                  </span>
                   <span className="muted small">{g.closed_at?.slice(0, 10)}</span>
                 </div>
               ))}
