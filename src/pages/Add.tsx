@@ -44,8 +44,10 @@ export default function AddPage() {
       if (w.error || c.error) return setError((w.error ?? c.error)!.message)
       setWallets(w.data)
       setCats(c.data as Cat[])
-      const last = localStorage.getItem(LAST_WALLET)
-      setWalletId(w.data.find((x) => x.id === last)?.id ?? w.data[0]?.id ?? '')
+      // Сначала кошелёк, выбранный на главной; если там «Всё», то последний использованный.
+      const pref = [localStorage.getItem('imoney-home-view'), localStorage.getItem(LAST_WALLET)]
+      const found = pref.map((id) => w.data.find((x) => x.id === id)).find(Boolean)
+      setWalletId(found?.id ?? w.data[0]?.id ?? '')
     })
     return () => {
       cancelled = true
@@ -130,6 +132,7 @@ export default function AddPage() {
       actionLabel: 'Отменить',
       onAction: async () => {
         await client.from('transactions').delete().eq('id', id)
+        window.dispatchEvent(new Event('imoney:changed'))
       },
     })
     navigate('/')

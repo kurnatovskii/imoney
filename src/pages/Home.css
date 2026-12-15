@@ -1,0 +1,103 @@
+.segmented.scroll {
+  overflow-x: auto;
+}
+
+.segmented.scroll button {
+  flex: 1 0 auto;
+  padding-inline: 14px;
+}
+
+.balance {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.kv.total {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 18px;
+}
+
+.kv.linklike {
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.limit {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.limit strong {
+  font-size: 26px;
+}
+
+.limit strong.over {
+  color: var(--danger);
+}
+
+.bar {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bar.ok > span {
+  background: var(--accent);
+}
+
+.bar.warning > span {
+  background: var(--warning);
+}
+
+.bar.danger > span {
+  background: var(--danger);
+}
+
+.tx {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.tx-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.tx-main > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx .plus {
+  color: var(--income);
+}

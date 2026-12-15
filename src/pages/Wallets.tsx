@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { baniToInput, formatMdl, parseMdl } from '../lib/money'
 import './Money.css'
 
-type Wallet = { id: string; name: string; opening_balance_bani: number }
+type Wallet = { id: string; name: string; opening_balance_bani: number; monthly_limit_bani: number | null }
 
 function WalletForm({
   initial,
@@ -12,11 +12,14 @@ function WalletForm({
   onCancel,
 }: {
   initial?: Wallet
-  onSave: (name: string, openingBani: number) => Promise<string | null>
+  onSave: (name: string, openingBani: number, limitBani: number | null) => Promise<string | null>
   onCancel: () => void
 }) {
   const [name, setName] = useState(initial?.name ?? '')
   const [balance, setBalance] = useState(initial ? baniToInput(initial.opening_balance_bani) : '')
+  const [limit, setLimit] = useState(
+    initial?.monthly_limit_bani != null ? baniToInput(initial.monthly_limit_bani) : '',
+  )
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -26,8 +29,12 @@ function WalletForm({
     if (!trimmed) return setError('Введите название')
     const bani = balance.trim() === '' ? 0 : parseMdl(balance)
     if (bani === null) return setError('Сумма: число, до двух знаков после запятой')
+    const limitBani = limit.trim() === '' ? null : parseMdl(limit)
+    if (limit.trim() !== '' && (limitBani === null || limitBani < 0)) {
+      return setError('Лимит: число не меньше нуля или пусто')
+    }
     setBusy(true)
-    const err = await onSave(trimmed, bani)
+    const err = await onSave(trimmed, bani, limitBani)
     setBusy(false)
     if (err) setError(err)
   }
@@ -45,6 +52,15 @@ function WalletForm({
           placeholder="0"
           value={balance}
           onChange={(e) => setBalance(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        <span className="muted">Лимит трат на месяц, лей (необязательно)</span>
+        <input
+          inputMode="decimal"
+          placeholder="без лимита"
+          value={limit}
+          onChange={(e) => setLimit(e.target.value)}
         />
       </label>
       {error && (
@@ -73,7 +89,7 @@ export default function WalletsPage() {
     if (!supabase) return
     const { data, error } = await supabase
       .from('wallets')
-      .select('id, name, opening_balance_bani')
+      .select('id, name, opening_balance_bani, monthly_limit_bani')
       .order('created_at')
     if (error) setLoadError(error.message)
     else setWallets(data)
@@ -83,11 +99,17 @@ export default function WalletsPage() {
     void load()
   }, [load])
 
-  async function save(id: string | null, name: string, bani: number): Promise<string | null> {
+  async function save(
+    id: string | null,
+    name: string,
+    bani: number,
+    limit: number | null,
+  ): Promise<string | null> {
     if (!supabase) return 'Нет подключения'
+    const row = { name, opening_balance_bani: bani, monthly_limit_bani: limit }
     const { error } = id
-      ? await supabase.from('wallets').update({ name, opening_balance_bani: bani }).eq('id', id)
-      : await supabase.from('wallets').insert({ name, opening_balance_bani: bani })
+      ? await supabase.from('wallets').update(row).eq('id', id)
+      : await supabase.from('wallets').insert(row)
     if (error) return error.message
     setEditing(null)
     await load()
@@ -124,7 +146,7 @@ export default function WalletsPage() {
           <WalletForm
             key={w.id}
             initial={w}
-            onSave={(n, b) => save(w.id, n, b)}
+            onSave={(n, b, l) => save(w.id, n, b, l)}
             onCancel={() => setEditing(null)}
           />
         ) : (
@@ -132,6 +154,9 @@ export default function WalletsPage() {
             <div>
               <strong>{w.name}</strong>
               <div className="muted">Стартовый остаток: {formatMdl(w.opening_balance_bani)}</div>
+              {w.monthly_limit_bani != null && (
+                <div className="muted">Лимит месяца: {formatMdl(w.monthly_limit_bani)}</div>
+              )}
             </div>
             <div className="row">
               <button className="btn ghost" onClick={() => setEditing(w.id)}>
@@ -145,7 +170,7 @@ export default function WalletsPage() {
         ),
       )}
       {editing === 'new' ? (
-        <WalletForm onSave={(n, b) => save(null, n, b)} onCancel={() => setEditing(null)} />
+        <WalletForm onSave={(n, b, l) => save(null, n, b, l)} onCancel={() => setEditing(null)} />
       ) : (
         <button className="btn" onClick={() => setEditing('new')}>
           + Кошелёк
