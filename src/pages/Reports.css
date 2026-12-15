@@ -150,3 +150,17 @@ button.cat-line:not(:disabled) {
   height: 100%;
   border-radius: 999px;
 }
+
+.budget-card {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.budget-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

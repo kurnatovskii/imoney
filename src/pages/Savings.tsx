@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { baniToInput, formatMdl, parseMdl, progressPct } from '../lib/money'
 import { toDateInput } from '../lib/date'
 import { useToast } from '../components/Toast'
+import WishBoard from './WishBoard'
 import './Savings.css'
 
 type Goal = {
@@ -392,6 +393,8 @@ export default function SavingsPage() {
               ))}
             </section>
           )}
+
+          <WishBoard />
         </>
       )}
     </div>
