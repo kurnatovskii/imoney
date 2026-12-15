@@ -2,7 +2,9 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import Layout from './components/Layout'
 import LoginPage from './pages/Login'
-import { AddPage, BudgetsPage, HomePage, ReportsPage, WishesPage } from './pages/Pages'
+import { ToastProvider } from './components/Toast'
+import AddPage from './pages/Add'
+import { BudgetsPage, HomePage, ReportsPage, WishesPage } from './pages/Pages'
 import SettingsPage from './pages/Settings'
 import WalletsPage from './pages/Wallets'
 import CategoriesPage from './pages/Categories'
@@ -13,6 +15,7 @@ function Gate() {
   if (auth.status === 'loading') return null
   if (auth.status !== 'ready') return <LoginPage />
   return (
+    <ToastProvider>
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
@@ -26,6 +29,7 @@ function Gate() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </ToastProvider>
   )
 }
 

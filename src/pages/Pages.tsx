@@ -46,6 +46,3 @@ export const BudgetsPage = () => (
 export const WishesPage = () => (
   <Stub title="Желания" note="Накопления, цели и доска желаний: шаги 6 и 8." />
 )
-export const AddPage = () => (
-  <Stub title="Добавить" note="Ввод трат и доходов: шаг 4." />
-)
