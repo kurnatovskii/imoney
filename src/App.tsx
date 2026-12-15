@@ -5,7 +5,9 @@ import LoginPage from './pages/Login'
 import { ToastProvider } from './components/Toast'
 import AddPage from './pages/Add'
 import HomePage from './pages/Home'
-import { BudgetsPage, ReportsPage } from './pages/Pages'
+import { BudgetsPage } from './pages/Pages'
+import ReportsPage from './pages/Reports'
+import ExportPage from './pages/Export'
 import WishesPage from './pages/Savings'
 import SettingsPage from './pages/Settings'
 import WalletsPage from './pages/Wallets'
@@ -27,6 +29,7 @@ function Gate() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/wallets" element={<WalletsPage />} />
         <Route path="settings/categories" element={<CategoriesPage />} />
+        <Route path="settings/export" element={<ExportPage />} />
         <Route path="add" element={<AddPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

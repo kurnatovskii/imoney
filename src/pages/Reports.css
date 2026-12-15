@@ -1,0 +1,152 @@
+.loading {
+  opacity: 0.5;
+  transition: opacity 0.15s;
+}
+
+.period-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+}
+
+.nav-arrow {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nav-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.big-number {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.worse {
+  color: var(--warning);
+}
+
+.better {
+  color: var(--income);
+}
+
+.over {
+  color: var(--danger);
+}
+
+.income {
+  color: var(--income);
+}
+
+.tiles3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tile-stat {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+
+.tile-stat strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.donut {
+  width: min(260px, 100%);
+  margin: 0 auto;
+  display: block;
+}
+
+.donut-main {
+  font-size: 3.6px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.donut-sub {
+  font-size: 2.4px;
+  fill: var(--text-2);
+}
+
+.bars {
+  width: 100%;
+  height: auto;
+}
+
+.bar-col {
+  cursor: pointer;
+  outline: none;
+}
+
+.bar-col:focus-visible rect:last-of-type {
+  stroke: var(--text);
+}
+
+.cat-list {
+  display: grid;
+  gap: 4px;
+}
+
+.cat-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+button.cat-line:not(:disabled) {
+  cursor: pointer;
+}
+
+.cat-line.sub {
+  padding-left: 34px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.hbar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.hbar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}

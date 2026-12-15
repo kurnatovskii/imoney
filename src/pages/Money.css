@@ -119,3 +119,8 @@
 .settings-link:first-of-type {
   border-top: 0;
 }
+
+.grow-field {
+  flex: 1;
+  min-width: 140px;
+}

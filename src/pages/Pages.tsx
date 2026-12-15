@@ -9,9 +9,6 @@ function Stub({ title, note }: { title: string; note: string }) {
   )
 }
 
-export const ReportsPage = () => (
-  <Stub title="Отчёты" note="Месячный и годовой отчёты: шаг 7." />
-)
 export const BudgetsPage = () => (
   <Stub title="Бюджеты" note="Лимиты по категориям: шаг 8." />
 )

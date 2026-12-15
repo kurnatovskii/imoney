@@ -30,6 +30,12 @@ export default function SettingsPage() {
           Категории и иконки
         </Link>
       </section>
+      <section className="card stack" aria-labelledby="data-h">
+        <h2 id="data-h">Данные</h2>
+        <Link to="/settings/export" className="settings-link">
+          Выгрузка в CSV
+        </Link>
+      </section>
       <section className="card stack" aria-labelledby="theme-h">
         <h2 id="theme-h">Вид</h2>
         <div className="segmented" role="radiogroup" aria-label="Тема">
