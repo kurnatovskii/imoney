@@ -18,6 +18,12 @@ export function formatMdl(bani: number): string {
   return `${sign}${lei},${String(abs % 100).padStart(2, '0')} L`
 }
 
+/** Прогресс копления в процентах, 0..100. Без цели или при нулевой цели — 0. */
+export function progressPct(savedBani: number, targetBani: number | null): number {
+  if (!targetBani || targetBani <= 0) return 0
+  return Math.max(0, Math.min(100, (savedBani / targetBani) * 100))
+}
+
 /** Значение для поля ввода: 123450 → «1234.5», 100 → «1». */
 export function baniToInput(bani: number): string {
   const sign = bani < 0 ? '-' : ''

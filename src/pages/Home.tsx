@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { CategoryIcon } from '../lib/icons'
-import { baniToInput, formatMdl, parseMdl } from '../lib/money'
+import { baniToInput, formatMdl, parseMdl, progressPct } from '../lib/money'
 import { monthStartInput, toDateInput } from '../lib/date'
 import { useToast } from '../components/Toast'
 import './Home.css'
@@ -17,6 +18,8 @@ type Tx = {
   note: string | null
   category: { name: string; icon: string } | null
 }
+
+type Goal = { id: string; name: string; target_bani: number | null; is_cushion: boolean; closed_at: string | null }
 
 const HOME_VIEW = 'imoney-home-view'
 const TYPE_LABEL: Record<string, string> = {
@@ -48,6 +51,8 @@ export default function HomePage() {
   const [wallets, setWallets] = useState<Wallet[] | null>(null)
   const [summary, setSummary] = useState<Record<string, Summary>>({})
   const [recent, setRecent] = useState<Tx[]>([])
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [goalSaved, setGoalSaved] = useState<Record<string, number>>({})
   const [view, setView] = useState<string>(() => localStorage.getItem(HOME_VIEW) ?? 'all')
   const [error, setError] = useState('')
   const [editLimit, setEditLimit] = useState(false)
@@ -58,7 +63,7 @@ export default function HomePage() {
 
   const load = useCallback(async () => {
     if (!supabase) return
-    const [w, s, t] = await Promise.all([
+    const [w, s, t, g, gs] = await Promise.all([
       supabase.from('wallets').select('id, name, monthly_limit_bani').order('created_at'),
       supabase.rpc('wallet_summary', { month_start: monthStartInput() }),
       supabase
@@ -67,10 +72,16 @@ export default function HomePage() {
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(40),
+      supabase.from('goals').select('id, name, target_bani, is_cushion, closed_at'),
+      supabase.rpc('goal_summary'),
     ])
-    const err = w.error ?? s.error ?? t.error
+    const err = w.error ?? s.error ?? t.error ?? g.error ?? gs.error
     if (err) return setError(err.message)
     setError('')
+    setGoals(g.data ?? [])
+    setGoalSaved(
+      Object.fromEntries((gs.data as { goal_id: string; saved_bani: number }[]).map((x) => [x.goal_id, x.saved_bani])),
+    )
     setWallets(w.data)
     setSummary(Object.fromEntries((s.data as Summary[]).map((x) => [x.wallet_id, x])))
     setRecent(t.data as unknown as Tx[])
@@ -100,6 +111,14 @@ export default function HomePage() {
   const cur = wallet ? summary[wallet.id] : undefined
   const walletName = (id: string) => wallets?.find((w) => w.id === id)?.name ?? ''
   const list = (wallet ? recent.filter((t) => t.wallet_id === wallet.id) : recent).slice(0, 5)
+
+  // Карточка внизу общая для всех кошельков: цель, ближайшая к завершению, иначе подушка.
+  const activeGoals = goals.filter((g) => !g.is_cushion && !g.closed_at && g.target_bani)
+  const topGoal = [...activeGoals].sort(
+    (a, b) =>
+      progressPct(goalSaved[b.id] ?? 0, b.target_bani) - progressPct(goalSaved[a.id] ?? 0, a.target_bani),
+  )[0]
+  const cushionGoal = goals.find((g) => g.is_cushion)
 
   async function saveLimit(e: FormEvent) {
     e.preventDefault()
@@ -316,6 +335,30 @@ export default function HomePage() {
             )
           })}
         </section>
+      )}
+
+      {wallets && wallets.length > 0 && (topGoal || cushionGoal) && (
+        <Link to="/wishes" className="card goal-card">
+          {topGoal ? (
+            <>
+              <div className="kv">
+                <strong>{topGoal.name}</strong>
+                <span className="muted">{Math.round(progressPct(goalSaved[topGoal.id] ?? 0, topGoal.target_bani))}%</span>
+              </div>
+              <span className="bar ok" aria-hidden>
+                <span style={{ width: `${progressPct(goalSaved[topGoal.id] ?? 0, topGoal.target_bani)}%` }} />
+              </span>
+              <span className="muted small">
+                {formatMdl(goalSaved[topGoal.id] ?? 0)} из {formatMdl(topGoal.target_bani ?? 0)}
+              </span>
+            </>
+          ) : (
+            <div className="kv">
+              <strong>{cushionGoal?.name}</strong>
+              <span>{formatMdl(goalSaved[cushionGoal!.id] ?? 0)}</span>
+            </div>
+          )}
+        </Link>
       )}
     </div>
   )

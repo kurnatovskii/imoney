@@ -15,6 +15,3 @@ export const ReportsPage = () => (
 export const BudgetsPage = () => (
   <Stub title="Бюджеты" note="Лимиты по категориям: шаг 8." />
 )
-export const WishesPage = () => (
-  <Stub title="Желания" note="Накопления, цели и доска желаний: шаги 6 и 8." />
-)

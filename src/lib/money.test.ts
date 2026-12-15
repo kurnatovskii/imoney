@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { baniToInput, formatMdl, parseMdl } from './money'
+import { baniToInput, formatMdl, parseMdl, progressPct } from './money'
+
+describe('progressPct', () => {
+  it('считает долю и ограничивает 0..100', () => {
+    expect(progressPct(2500, 10000)).toBe(25)
+    expect(progressPct(20000, 10000)).toBe(100)
+    expect(progressPct(-500, 10000)).toBe(0)
+  })
+
+  it('без цели прогресса нет', () => {
+    expect(progressPct(500, null)).toBe(0)
+    expect(progressPct(500, 0)).toBe(0)
+  })
+})
 
 describe('parseMdl', () => {
   it.each([
