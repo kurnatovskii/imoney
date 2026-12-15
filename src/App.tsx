@@ -4,6 +4,8 @@ import Layout from './components/Layout'
 import LoginPage from './pages/Login'
 import { AddPage, BudgetsPage, HomePage, ReportsPage, WishesPage } from './pages/Pages'
 import SettingsPage from './pages/Settings'
+import WalletsPage from './pages/Wallets'
+import CategoriesPage from './pages/Categories'
 
 function Gate() {
   const auth = useAuth()
@@ -18,6 +20,8 @@ function Gate() {
         <Route path="budgets" element={<BudgetsPage />} />
         <Route path="wishes" element={<WishesPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/wallets" element={<WalletsPage />} />
+        <Route path="settings/categories" element={<CategoriesPage />} />
         <Route path="add" element={<AddPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

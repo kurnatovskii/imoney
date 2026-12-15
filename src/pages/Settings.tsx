@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { signOut, useAuth } from '../auth/AuthProvider'
 import { useTheme } from '../theme/useTheme'
 import type { ThemeMode } from '../theme/theme'
@@ -20,6 +21,15 @@ export default function SettingsPage() {
   return (
     <div className="stack">
       <h1>Настройки</h1>
+      <section className="card stack" aria-labelledby="money-h">
+        <h2 id="money-h">Деньги</h2>
+        <Link to="/settings/wallets" className="settings-link">
+          Кошельки
+        </Link>
+        <Link to="/settings/categories" className="settings-link">
+          Категории и иконки
+        </Link>
+      </section>
       <section className="card stack" aria-labelledby="theme-h">
         <h2 id="theme-h">Вид</h2>
         <div className="segmented" role="radiogroup" aria-label="Тема">
