@@ -198,6 +198,19 @@ export default function CategoriesPage() {
     void load()
   }, [load])
 
+  // Пока окно открыто: Esc закрывает, фон не прокручивается.
+  useEffect(() => {
+    if (!editor) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setEditor(null)
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [editor])
+
   const visible = (c: Cat) => showArchived || !c.archived
   const top = (cats ?? []).filter((c) => c.kind === kind && c.parent_id == null && visible(c)).sort(byName)
   const children = (id: string) => (cats ?? []).filter((c) => c.parent_id === id && visible(c)).sort(byName)
@@ -241,14 +254,19 @@ export default function CategoriesPage() {
       {loadError && <p className="login-error">{loadError}</p>}
 
       {editor && cats && (
-        <Editor
-          key={editor.mode === 'edit' ? editor.id : `new-${editor.parentId}`}
-          kind={kind}
-          cats={cats}
-          state={editor}
-          onClose={() => setEditor(null)}
-          onChanged={load}
-        />
+        // Окно поверх экрана: форма всегда там, где вы сейчас, а не в начале страницы.
+        <div className="sheet-backdrop" onClick={() => setEditor(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <Editor
+              key={editor.mode === 'edit' ? editor.id : `new-${editor.parentId}`}
+              kind={kind}
+              cats={cats}
+              state={editor}
+              onClose={() => setEditor(null)}
+              onChanged={load}
+            />
+          </div>
+        </div>
       )}
 
       <div className="stack">
