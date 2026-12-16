@@ -288,7 +288,7 @@ img {
   }
 }
 
-/* ── Единый стиль иконок: плитка в цветах приложения, мягкое свечение ── */
+/* ── Единый стиль иконок: спокойная стеклянная плитка, без резкого свечения ── */
 .ico {
   flex: none;
   display: inline-grid;
@@ -297,42 +297,61 @@ img {
   width: var(--ico, 38px);
   height: var(--ico, 38px);
   border-radius: 30%;
-  color: var(--accent);
-  background:
-    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--accent-soft) 30%, transparent), transparent 70%),
-    color-mix(in srgb, var(--accent) 12%, var(--card));
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-  box-shadow:
-    inset 0 1px 0 var(--glass-hi),
-    0 4px 14px color-mix(in srgb, var(--accent) 24%, transparent);
+  color: color-mix(in srgb, var(--accent) 80%, var(--text));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 13%, transparent),
+    color-mix(in srgb, var(--accent) 5%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--glass-edge));
+  box-shadow: inset 0 1px 0 var(--glass-hi);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 
-.ico svg {
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 55%, transparent));
-}
-
-/* Плитки выбора категории и поля: тоже стекло */
+/* Плитки выбора категории и поля: тоже стекло, в тон карточкам */
 .tile,
 .icon-grid button,
-.segmented,
 .nav-arrow {
+  background-color: color-mix(in srgb, var(--card) 55%, transparent);
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
 
 .tile {
+  color: var(--text);
   transition-property: transform, background-color, border-color, box-shadow;
   transition-duration: 0.2s;
   transition-timing-function: var(--ease-out);
 }
-.tile:active {
-  transform: scale(0.96);
-}
 .tile svg {
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 45%, transparent));
+  color: color-mix(in srgb, var(--accent) 80%, var(--text));
 }
-.icon-grid button svg {
-  filter: none;
+.tile:hover {
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--card));
+}
+.tile:active {
+  transform: scale(0.97);
+}
+.tile.on {
+  background-color: color-mix(in srgb, var(--mode, var(--accent)) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--mode, var(--accent)) 60%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mode, var(--accent)) 60%, transparent);
+}
+
+.icon-grid button.on {
+  background: color-mix(in srgb, var(--accent) 85%, transparent);
+}
+
+/* Поля ввода: стекло */
+input:not([type='checkbox']):not([type='radio']):not([type='file']),
+select,
+textarea {
+  background-color: color-mix(in srgb, var(--card) 50%, transparent);
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 /* ── Табы: мягкая «таблетка» без двойной обводки ─────────────────── */
