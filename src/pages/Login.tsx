@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { signOut, useAuth } from '../auth/AuthProvider'
-import { supabase } from '../lib/supabase'
+import { getRemember, setRemember, supabase } from '../lib/supabase'
 import './Login.css'
 
 export default function LoginPage() {
@@ -9,6 +9,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [remember, setRememberState] = useState(getRemember)
 
   if (auth.status === 'unconfigured') {
     return (
@@ -61,6 +62,7 @@ export default function LoginPage() {
     if (!supabase) return
     setBusy(true)
     setError('')
+    setRemember(remember) // до входа: от этого зависит, где сохранится сессия
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (error) setError('Неверная почта или пароль')
@@ -89,6 +91,10 @@ export default function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
+        </label>
+        <label className="check muted">
+          <input type="checkbox" checked={remember} onChange={(e) => setRememberState(e.target.checked)} />
+          Запомнить меня
         </label>
         {error && (
           <p role="alert" className="login-error">
