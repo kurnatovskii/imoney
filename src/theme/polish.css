@@ -386,3 +386,9 @@ textarea {
 .btn.danger-fill {
   background: var(--danger);
 }
+
+.btn.success {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--income) 70%, #fff) -30%, var(--income) 60%);
+  color: #06241d;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--income) 40%, transparent);
+}

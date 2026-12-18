@@ -1,3 +1,4 @@
+import { IconArchive, IconArrowBackUp } from '@tabler/icons-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { baniToInput, formatMdl, parseMdl, progressPct } from '../lib/money'
@@ -14,6 +15,7 @@ type Goal = {
   is_cushion: boolean
   icon: string
   closed_at: string | null
+  archived_at: string | null
 }
 type Wallet = { id: string; name: string }
 type Mode = { id: string; kind: 'deposit' | 'buy' | 'edit' } | { id: 'new'; kind: 'new' }
@@ -54,7 +56,7 @@ export default function SavingsPage() {
   const load = useCallback(async () => {
     if (!supabase) return
     const [g, s, w] = await Promise.all([
-      supabase.from('goals').select('id, name, target_bani, is_cushion, icon, closed_at').order('created_at'),
+      supabase.from('goals').select('id, name, target_bani, is_cushion, icon, closed_at, archived_at').order('created_at'),
       supabase.rpc('goal_summary'),
       supabase.from('wallets').select('id, name').order('created_at'),
     ])
@@ -76,6 +78,8 @@ export default function SavingsPage() {
   const cushion = goals?.find((g) => g.is_cushion)
   const active = (goals ?? []).filter((g) => !g.is_cushion && !g.closed_at)
   const closed = (goals ?? []).filter((g) => !g.is_cushion && g.closed_at)
+  const boughtList = closed.filter((g) => !g.archived_at)
+  const archivedList = closed.filter((g) => g.archived_at)
   const sum = (list: Goal[]) => list.reduce((a, g) => a + (saved[g.id] ?? 0), 0)
   const cushionSaved = cushion ? (saved[cushion.id] ?? 0) : 0
   const goalsSaved = sum(active) + sum(closed)
@@ -125,7 +129,7 @@ export default function SavingsPage() {
     localStorage.setItem('imoney-last-wallet', walletId)
     const id = data.id
     close()
-    await load()
+    changed()
     toast({
       message: `Отложено ${formatMdl(bani)}`,
       actionLabel: 'Отменить',
@@ -170,14 +174,17 @@ export default function SavingsPage() {
       await client.from('transactions').delete().eq('id', id)
       return setFormError(upd.error.message)
     }
+    // Желание, из которого сделана цель, тоже становится купленным.
+    await client.from('wishes').update({ status: 'bought' }).eq('goal_id', goal.id)
     close()
-    await load()
+    changed()
     toast({
       message: `Куплено: ${goal.name}`,
       actionLabel: 'Отменить',
       onAction: async () => {
         await client.from('transactions').delete().eq('id', id)
         await client.from('goals').update({ closed_at: null }).eq('id', goal.id)
+        await client.from('wishes').update({ status: 'goal' }).eq('goal_id', goal.id)
         changed()
       },
     })
@@ -198,7 +205,17 @@ export default function SavingsPage() {
     setBusy(false)
     if (error) return setFormError(error.message)
     close()
-    await load()
+    changed()
+  }
+
+  async function setArchived(g: Goal, on: boolean) {
+    if (!supabase) return
+    const { error } = await supabase
+      .from('goals')
+      .update({ archived_at: on ? new Date().toISOString() : null })
+      .eq('id', g.id)
+    if (error) return setError(error.message)
+    changed()
   }
 
   async function removeGoal(g: Goal) {
@@ -212,7 +229,7 @@ export default function SavingsPage() {
       return
     }
     close()
-    await load()
+    changed()
   }
 
   const walletSelect = (
@@ -280,6 +297,7 @@ export default function SavingsPage() {
   function goalCard(g: Goal) {
     const have = saved[g.id] ?? 0
     const pct = progressPct(have, g.target_bani)
+    const reached = g.target_bani != null && have >= g.target_bani
     const m = mode && mode.id === g.id ? mode : null
 
     if (m?.kind === 'deposit') {
@@ -336,13 +354,15 @@ export default function SavingsPage() {
     if (m?.kind === 'edit') return goalForm(g)
 
     return (
-      <div key={g.id} className="card stack">
+      <div key={g.id} className={`card stack${reached ? ' goal-reached' : ''}`}>
         <div className="kv">
           <span className="goal-title">
             <CategoryIcon name={g.icon} size={22} />
             <strong>{g.name}</strong>
           </span>
-          <span className="muted">{g.target_bani != null ? `${Math.round(pct)}%` : ''}</span>
+          <span className={reached ? 'reached-badge' : 'muted'}>
+            {reached ? 'Цель достигнута' : g.target_bani != null ? `${Math.round(pct)}%` : ''}
+          </span>
         </div>
         {g.target_bani != null && <Bar pct={pct} />}
         <div className="muted small">
@@ -350,8 +370,15 @@ export default function SavingsPage() {
           {g.target_bani != null && ` из ${formatMdl(g.target_bani)}`}
         </div>
         <div className="row">
-          <button className="btn" onClick={() => open({ id: g.id, kind: 'deposit' }, g)}>Внести</button>
-          <button className="btn ghost" onClick={() => open({ id: g.id, kind: 'buy' }, g)} disabled={have <= 0}>
+          {/* Цель достигнута: главная кнопка — «Куплено», «Внести» отходит на второй план */}
+          <button className={reached ? 'btn ghost' : 'btn'} onClick={() => open({ id: g.id, kind: 'deposit' }, g)}>
+            Внести
+          </button>
+          <button
+            className={reached ? 'btn success' : 'btn ghost'}
+            onClick={() => open({ id: g.id, kind: 'buy' }, g)}
+            disabled={have <= 0}
+          >
             Куплено
           </button>
           <button className="btn ghost" onClick={() => open({ id: g.id, kind: 'edit' }, g)}>Изменить</button>
@@ -414,22 +441,55 @@ export default function SavingsPage() {
             </button>
           )}
 
-          {closed.length > 0 && (
-            <section className="stack" aria-label="Купленные цели">
-              <h2>Куплено</h2>
-              {closed.map((g) => (
-                <div key={g.id} className="card kv">
-                  <span className="goal-title">
-                    <CategoryIcon name={g.icon} size={20} />
-                    {g.name}
-                  </span>
-                  <span className="muted small">{g.closed_at?.slice(0, 10)}</span>
-                </div>
-              ))}
-            </section>
-          )}
-
           <WishBoard />
+
+          {closed.length > 0 && (
+            // Свёрнуто по умолчанию, чтобы купленное не мозолило глаза.
+            <details className="card bought">
+              <summary>
+                <span>Куплено</span>
+                <span className="muted small">{boughtList.length}</span>
+              </summary>
+              <div className="stack bought-list">
+                {boughtList.length === 0 && <p className="muted small">Всё убрано в архив.</p>}
+                {boughtList.map((g) => (
+                  <div key={g.id} className="kv bought-row">
+                    <span className="goal-title">
+                      <CategoryIcon name={g.icon} size={20} />
+                      <span>
+                        {g.name}
+                        <span className="muted small"> · {g.closed_at?.slice(0, 10)}</span>
+                      </span>
+                    </span>
+                    <button className="icon-btn" onClick={() => setArchived(g, true)} aria-label={`В архив: ${g.name}`} title="В архив">
+                      <IconArchive size={20} stroke={1.8} />
+                    </button>
+                  </div>
+                ))}
+                {archivedList.length > 0 && (
+                  <details className="bought-archive">
+                    <summary className="muted small">Архив ({archivedList.length})</summary>
+                    <div className="stack bought-list">
+                      {archivedList.map((g) => (
+                        <div key={g.id} className="kv bought-row">
+                          <span className="goal-title muted">
+                            <CategoryIcon name={g.icon} size={20} />
+                            <span>
+                              {g.name}
+                              <span className="small"> · {g.closed_at?.slice(0, 10)}</span>
+                            </span>
+                          </span>
+                          <button className="icon-btn" onClick={() => setArchived(g, false)} aria-label={`Вернуть из архива: ${g.name}`} title="Вернуть">
+                            <IconArrowBackUp size={20} stroke={1.8} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            </details>
+          )}
         </>
       )}
     </div>

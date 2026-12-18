@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { baniToInput, formatMdl, parseMdl, progressPct } from '../lib/money'
 import { safeUrl } from '../lib/budget'
@@ -20,6 +21,9 @@ type Wish = {
 }
 type GoalInfo = { id: string; closed_at: string | null }
 type Mode = { kind: 'new' } | { kind: 'edit'; id: string } | null
+
+const ROW_MAX = 5
+const overlay = (node: ReactNode) => createPortal(node, document.body)
 
 const BUCKET = 'wish-images'
 const changed = () => window.dispatchEvent(new Event('imoney:changed'))
@@ -43,6 +47,7 @@ export default function WishBoard() {
   const [dropImage, setDropImage] = useState(false)
   const [preview, setPreview] = useState<{ src: string; title: string } | null>(null)
   const [signed, setSigned] = useState<Record<string, string>>({})
+  const [allOpen, setAllOpen] = useState(false)
 
   const load = useCallback(async () => {
     if (!supabase) return
@@ -86,6 +91,18 @@ export default function WishBoard() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [preview])
+
+  useEffect(() => {
+    if (!allOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !preview && mode === null && setAllOpen(false)
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [allOpen, preview, mode])
 
   function openNew() {
     setMode({ kind: 'new' })
@@ -183,6 +200,14 @@ export default function WishBoard() {
     changed()
   }
 
+  // Купленное (цель закрыта) уходит с доски: оно видно в блоке «Куплено» на этой вкладке.
+  const visibleWishes = wishes.filter(
+    (w) => w.status !== 'bought' && !(w.goal_id && goals[w.goal_id]?.closed_at),
+  )
+
+  const row = visibleWishes.slice(0, ROW_MAX)
+  const rest = visibleWishes.length - row.length
+
   const form = (
     <form className="card stack" onSubmit={submit}>
       <label className="field">
@@ -234,66 +259,107 @@ export default function WishBoard() {
     </form>
   )
 
+  function renderCard(w: Wish) {
+    const link = safeUrl(w.url)
+    const img = w.image_path ? (signed[w.image_path] ?? null) : safeUrl(w.image_url)
+    const goal = w.goal_id ? goals[w.goal_id] : undefined
+    const have = w.goal_id ? (saved[w.goal_id] ?? 0) : 0
+    const bought = goal?.closed_at != null
+    return (
+      <article key={w.id} className="card wish">
+        {img && (
+          <button
+            type="button"
+            className="wish-frame"
+            onClick={() => setPreview({ src: img, title: w.title })}
+            aria-label={`Открыть картинку: ${w.title}`}
+          >
+            <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" className="wish-img" />
+          </button>
+        )}
+        <strong>{w.title}</strong>
+        {w.price_bani != null && <span>{formatMdl(w.price_bani)}</span>}
+        {w.note && <span className="muted small">{w.note}</span>}
+        <span className="muted small">Добавил(а): {names[w.created_by] ?? '—'}</span>
+        {link && (
+          <a href={link} target="_blank" rel="noopener noreferrer" className="small">
+            Открыть ссылку
+          </a>
+        )}
+        {goal && !bought && (
+          <>
+            <span className="bar ok" aria-hidden>
+              <span style={{ width: `${progressPct(have, targets[goal.id] ?? null)}%` }} />
+            </span>
+            <span className="muted small">Накоплено {formatMdl(have)}. Вносить можно в блоке «Цели» выше.</span>
+          </>
+        )}
+        {bought && <span className="small">Куплено</span>}
+        <div className="row">
+          {!w.goal_id && (
+            <button className="btn" onClick={() => startSaving(w)} disabled={busy}>
+              Копить
+            </button>
+          )}
+          <button className="btn ghost" onClick={() => openEdit(w)}>Изменить</button>
+        </div>
+      </article>
+    )
+  }
+
   return (
     <section className="stack" aria-label="Доска желаний">
-      <h2>Доска желаний</h2>
-      {error && <p role="alert" className="login-error">{error}</p>}
-      {wishes.length === 0 && mode?.kind !== 'new' && <p className="muted">Пока пусто. Добавьте всё, что хочется.</p>}
-
-      <div className="wish-grid">
-        {wishes.map((w) => {
-          if (mode?.kind === 'edit' && mode.id === w.id) return <div key={w.id} className="wish-form">{form}</div>
-          const link = safeUrl(w.url)
-          const img = w.image_path ? (signed[w.image_path] ?? null) : safeUrl(w.image_url)
-          const goal = w.goal_id ? goals[w.goal_id] : undefined
-          const have = w.goal_id ? (saved[w.goal_id] ?? 0) : 0
-          const bought = goal?.closed_at != null
-          return (
-            <article key={w.id} className="card wish">
-              {img && (
-                <button
-                  type="button"
-                  className="wish-frame"
-                  onClick={() => setPreview({ src: img, title: w.title })}
-                  aria-label={`Открыть картинку: ${w.title}`}
-                >
-                  <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" className="wish-img" />
-                </button>
-              )}
-              <strong>{w.title}</strong>
-              {w.price_bani != null && <span>{formatMdl(w.price_bani)}</span>}
-              {w.note && <span className="muted small">{w.note}</span>}
-              <span className="muted small">Добавил(а): {names[w.created_by] ?? '—'}</span>
-              {link && (
-                <a href={link} target="_blank" rel="noopener noreferrer" className="small">
-                  Открыть ссылку
-                </a>
-              )}
-              {goal && !bought && (
-                <>
-                  <span className="bar ok" aria-hidden>
-                    <span style={{ width: `${progressPct(have, targets[goal.id] ?? null)}%` }} />
-                  </span>
-                  <span className="muted small">Накоплено {formatMdl(have)}. Вносить можно в блоке «Цели» выше.</span>
-                </>
-              )}
-              {bought && <span className="small">Куплено</span>}
-              <div className="row">
-                {!w.goal_id && (
-                  <button className="btn" onClick={() => startSaving(w)} disabled={busy}>
-                    Копить
-                  </button>
-                )}
-                <button className="btn ghost" onClick={() => openEdit(w)}>Изменить</button>
-              </div>
-            </article>
-          )
-        })}
+      <div className="wish-head">
+        <h2>
+          Доска желаний{visibleWishes.length > 0 && <span className="wish-count">{visibleWishes.length}</span>}
+        </h2>
+        <div className="row">
+          {rest > 0 && (
+            <button className="btn ghost small-btn" onClick={() => setAllOpen(true)}>Все ({visibleWishes.length})</button>
+          )}
+          {mode?.kind !== 'new' && <button className="btn small-btn" onClick={openNew}>+ Желание</button>}
+        </div>
       </div>
+      {error && <p role="alert" className="login-error">{error}</p>}
+      {mode?.kind === 'new' && form}
 
-      {mode?.kind === 'new' ? form : <button className="btn" onClick={openNew}>+ Желание</button>}
+      {visibleWishes.length === 0 && mode?.kind !== 'new' && <p className="muted">Пока пусто. Добавьте всё, что хочется.</p>}
 
-      {preview && (
+      {row.length > 0 && (
+        <div className="wish-row">
+          {row.map(renderCard)}
+          {rest > 0 && (
+            <button className="wish-more" onClick={() => setAllOpen(true)}>
+              <strong>+{rest}</strong>
+              <span>Смотреть все</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {allOpen && overlay(
+        <div className="sheet-backdrop full" onClick={() => setAllOpen(false)}>
+          <div className="sheet wish-all" role="dialog" aria-modal="true" aria-label="Все желания" onClick={(e) => e.stopPropagation()}>
+            <div className="wish-head">
+              <h2>Все желания <span className="wish-count">{visibleWishes.length}</span></h2>
+              <button className="btn ghost small-btn" onClick={() => setAllOpen(false)}>Закрыть</button>
+            </div>
+            <div className="wish-all-body">
+            <div className="wish-grid">{visibleWishes.map(renderCard)}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mode?.kind === 'edit' && overlay(
+        <div className="sheet-backdrop top" onClick={() => setMode(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Изменить желание" onClick={(e) => e.stopPropagation()}>
+            {form}
+          </div>
+        </div>
+      )}
+
+      {preview && overlay(
         <div className="lightbox" role="dialog" aria-modal="true" aria-label={preview.title} onClick={() => setPreview(null)}>
           <figure className="lightbox-frame" onClick={(e) => e.stopPropagation()}>
             <img src={preview.src} alt={preview.title} referrerPolicy="no-referrer" />
