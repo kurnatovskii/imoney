@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { baniToInput, formatMdl, parseMdl, progressPct } from '../lib/money'
 import { safeUrl } from '../lib/budget'
 import { shrinkToJpeg } from '../lib/image'
+import { useToast } from '../components/Toast'
 import './Money.css'
 import './Wishes.css'
 
@@ -29,6 +30,7 @@ const BUCKET = 'wish-images'
 const changed = () => window.dispatchEvent(new Event('imoney:changed'))
 
 export default function WishBoard() {
+  const toast = useToast()
   const [wishes, setWishes] = useState<Wish[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
   const [goals, setGoals] = useState<Record<string, GoalInfo>>({})
@@ -182,21 +184,29 @@ export default function WishBoard() {
 
   async function startSaving(w: Wish) {
     if (!supabase) return
-    if (!w.price_bani || w.price_bani <= 0) return setError('Чтобы копить, укажите цену: нажмите «Изменить».')
+    if (!w.price_bani || w.price_bani <= 0) {
+      // без цены копить нельзя: сразу открываем форму с подсказкой
+      openEdit(w)
+      return setFormError('Чтобы копить, укажите цену желания')
+    }
     const client = supabase
     setBusy(true)
     const g = await client.from('goals').insert({ name: w.title, target_bani: w.price_bani, icon: 'IconGift' }).select('id').single()
     if (g.error) {
       setBusy(false)
+      toast({ message: g.error.message })
       return setError(g.error.message)
     }
     const u = await client.from('wishes').update({ goal_id: g.data.id, status: 'goal' }).eq('id', w.id)
     if (u.error) {
       await client.from('goals').delete().eq('id', g.data.id)
       setBusy(false)
+      toast({ message: u.error.message })
       return setError(u.error.message)
     }
     setBusy(false)
+    setAllOpen(false)
+    toast({ message: `Копим на «${w.title}». Вносить можно в блоке «Цели» выше.` })
     changed()
   }
 
@@ -339,7 +349,12 @@ export default function WishBoard() {
 
       {allOpen && overlay(
         <div className="sheet-backdrop full" onClick={() => setAllOpen(false)}>
-          <div className="sheet wish-all" role="dialog" aria-modal="true" aria-label="Все желания" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet wish-all" role="dialog" aria-modal="true" aria-label="Все желания"
+            onClick={(e) => {
+              // тап мимо карточек и кнопок закрывает попап
+              if (!(e.target as HTMLElement).closest('.wish, button, a, input, select')) setAllOpen(false)
+            }}
+          >
             <div className="wish-head">
               <h2>Все желания <span className="wish-count">{visibleWishes.length}</span></h2>
               <button className="btn ghost small-btn" onClick={() => setAllOpen(false)}>Закрыть</button>

@@ -1,6 +1,6 @@
 .toast {
   position: fixed;
-  z-index: 20;
+  z-index: 200;
   left: 50%;
   bottom: calc(150px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
